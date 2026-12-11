@@ -16,11 +16,15 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.tangoplus.tangoface.R
 import com.tangoplus.tangoface.data.db.FaceDao
 import com.tangoplus.tangoface.data.db.FaceDatabase
 import com.tangoplus.tangoface.data.db.FaceStatic.Companion.getCurrentDateTime
 import com.tangoplus.tangoface.databinding.FragmentMNormalBinding
+import com.tangoplus.tangoface.domain.util.AnimationUtility.animateGuideToCorner
+import com.tangoplus.tangoface.domain.util.AnimationUtility.fadeDim
 import com.tangoplus.tangoface.domain.util.AnimationUtility.startFadeIn
 import com.tangoplus.tangoface.domain.util.ClassifyUtility.calculateHorizontalRatio
 import com.tangoplus.tangoface.domain.util.FileUtility.setOnSingleClickListener
@@ -40,6 +44,7 @@ import com.tangoplus.tangoface.ui.measure.vm.InputViewModel
 import com.tangoplus.tangoface.ui.measure.vm.MeasureViewModel
 import com.tangoplus.tangoface.ui.settings.GyroDialogFragment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -77,6 +82,7 @@ class MNormalFragment : Fragment() {
         Log.v("카운트 끝", "${mvm.face2DResult}, 현재 seq: ${mvm.currentSeq}")
         if (mvm.face2DResult?.landmarks?.isNotEmpty() == true) {
           mvm.startScan()
+          bd.vMNLoading.fadeDim(show = true, targetAlpha = 1f)
           timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
           hideViews()
           playSound(R.raw.camera_shutter)
@@ -126,7 +132,23 @@ class MNormalFragment : Fragment() {
     super.onViewCreated(view, savedInstanceState)
 
     prefsUtil = PreferenceUtility(requireContext())
-    initFrameMarginControl()
+    preloadGuides()
+    ivm.isFinishInput.observe(viewLifecycleOwner) { isFinished ->
+      if (isFinished && ivm.consumeGuideEvent()) {
+        viewLifecycleOwner.lifecycleScope.launch {
+          delay(50L)
+          val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
+          bd.tvMNSeq.apply {
+            text = mvm.currentSeq.displayName
+            visibility = View.VISIBLE
+            alpha = 1.0f
+          }
+          bd.clMNSeqGuide.animateGuideToCorner(bd.clMN, 1.5f, time)
+          setGlideIv(res)
+        }
+      }
+    }
+//    initFrameMarginControl()
     bd.btnMNShooting.setOnSingleClickListener {
       if (bd.btnMNShooting.text == "결과보기") {
         // ---------------# 데이터 갈무리해서 gallery DialogFragment로 넘기기 #-----------------
@@ -218,83 +240,83 @@ class MNormalFragment : Fragment() {
 
   }
 
-  private var lookUpAnimator: ValueAnimator? = null
-  fun startLookUpAnimation() {
-    val iv = bd.ivMNFrame
-    val container = bd.llMNLookUpContainer
-    val arrow = bd.tvMNLookUpArrow
-
-    iv.post {
-      // 1. 컨테이너(눈+화살표 전체)의 위치를 75%, 30% 지점으로 이동
-      val startX = iv.x + (iv.width * 0.8f) - (container.width / 2f)
-      val startY = iv.y + (iv.height * 0.25f)
-
-      container.x = startX
-      container.y = startY
-      container.visibility = View.VISIBLE
-
-      lookUpAnimator?.cancel()
-
-      lookUpAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 1500 // 1.5초
-        repeatCount = ValueAnimator.INFINITE // 무한 반복
-
-        addUpdateListener { animator ->
-          val fraction = animator.animatedValue as Float
-
-          // 2. 화살표(arrow)만 위로 이동
-          arrow.translationY = -100f * fraction
-
-          // 3. 화살표(arrow)만 투명도 조절
-          arrow.alpha = when {
-            fraction < 0.2f -> fraction / 0.2f
-            fraction > 0.7f -> (1f - fraction) / 0.3f
-            else -> 1f
-          }
-        }
-      }
-      lookUpAnimator?.start()
-    }
-  }
-
-  fun stopLookUpAnimation() {
-    lookUpAnimator?.cancel()
-    bd.llMNLookUpContainer.visibility = View.INVISIBLE
-  }
-  private fun setPreviousStep() {
-    mvm.moveToPreviousSeq()
-
-    // -----------# frame -> fdgv 변경하기 #--------
-    Log.v("이전seq", "${mvm.allSeqs}/${mvm.currentSeq}")
-    bd.ivMNFrame.setImageDrawable(
-      ContextCompat.getDrawable(
-        requireActivity(),
-        when (mvm.currentSeq) {
-          Sequence.COMFORT -> R.drawable.drawable_seq_0
-          else -> R.drawable.drawable_seq_6
-        }
-      )
-    )
-    bd.clMNCountDown.visibility = View.GONE
-    mCountDown.cancel()
-    setGuideAnimation(mvm.currentSeq, false)
-
-    bd.btnMNShooting.apply {
-      text = "촬영"
-      isEnabled = true
-    }
-    viewModel.setCountDownFlag(false)
-
-    val seq = mvm.currentSeq
-    mvm.staticMap.remove(seq)
-    mvm.coordinatesMap.remove(seq)
-    mvm.plrMap.remove(seq)
-    mvm.hairLineMap.remove(seq)
-    mvm.mediaFileNameMap.remove(seq)
-    Log.v("STATIC삭제", "삭제=$seq, 남은키=${mvm.staticMap.keys}")
-    isCountDown = false
-//    bd.tvGoGallery.isEnabled = true
-  }
+//  private var lookUpAnimator: ValueAnimator? = null
+//  fun startLookUpAnimation() {
+//    val iv = bd.ivMNFrame
+//    val container = bd.llMNLookUpContainer
+//    val arrow = bd.tvMNLookUpArrow
+//
+//    iv.post {
+//      // 1. 컨테이너(눈+화살표 전체)의 위치를 75%, 30% 지점으로 이동
+//      val startX = iv.x + (iv.width * 0.8f) - (container.width / 2f)
+//      val startY = iv.y + (iv.height * 0.25f)
+//
+//      container.x = startX
+//      container.y = startY
+//      container.visibility = View.VISIBLE
+//
+//      lookUpAnimator?.cancel()
+//
+//      lookUpAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+//        duration = 1500 // 1.5초
+//        repeatCount = ValueAnimator.INFINITE // 무한 반복
+//
+//        addUpdateListener { animator ->
+//          val fraction = animator.animatedValue as Float
+//
+//          // 2. 화살표(arrow)만 위로 이동
+//          arrow.translationY = -100f * fraction
+//
+//          // 3. 화살표(arrow)만 투명도 조절
+//          arrow.alpha = when {
+//            fraction < 0.2f -> fraction / 0.2f
+//            fraction > 0.7f -> (1f - fraction) / 0.3f
+//            else -> 1f
+//          }
+//        }
+//      }
+//      lookUpAnimator?.start()
+//    }
+//  }
+//
+//  fun stopLookUpAnimation() {
+//    lookUpAnimator?.cancel()
+//    bd.llMNLookUpContainer.visibility = View.INVISIBLE
+//  }
+//  private fun setPreviousStep() {
+//    mvm.moveToPreviousSeq()
+//
+//    // -----------# frame -> fdgv 변경하기 #--------
+//    Log.v("이전seq", "${mvm.allSeqs}/${mvm.currentSeq}")
+//    bd.ivMNFrame.setImageDrawable(
+//      ContextCompat.getDrawable(
+//        requireActivity(),
+//        when (mvm.currentSeq) {
+//          Sequence.COMFORT -> R.drawable.drawable_seq_0
+//          else -> R.drawable.drawable_seq_6
+//        }
+//      )
+//    )
+//    bd.clMNCountDown.visibility = View.GONE
+//    mCountDown.cancel()
+//    setGuideAnimation(mvm.currentSeq, false)
+//
+//    bd.btnMNShooting.apply {
+//      text = "촬영"
+//      isEnabled = true
+//    }
+//    viewModel.setCountDownFlag(false)
+//
+//    val seq = mvm.currentSeq
+//    mvm.staticMap.remove(seq)
+//    mvm.coordinatesMap.remove(seq)
+//    mvm.plrMap.remove(seq)
+//    mvm.hairLineMap.remove(seq)
+//    mvm.mediaFileNameMap.remove(seq)
+//    Log.v("STATIC삭제", "삭제=$seq, 남은키=${mvm.staticMap.keys}")
+//    isCountDown = false
+////    bd.tvGoGallery.isEnabled = true
+//  }
 
   private fun setGuideAnimation(seq: Sequence, isEnded: Boolean) {
     bd.btnMNShooting.isEnabled = false
@@ -316,7 +338,7 @@ class MNormalFragment : Fragment() {
   // ------! 타이머 control 시작 !------
   private fun startTimer() {
     // 시작 버튼 후 시작
-    guideHandler.postDelayed({stopLookUpAnimation()}, 1000)
+//    guideHandler.postDelayed({stopLookUpAnimation()}, 1000)
     bd.btnMNShooting.isEnabled = false
     Log.v("startTimer", "${mvm.currentSeq} / ${mvm.allSeqs.size}")
     mCountDown.start()
@@ -329,6 +351,7 @@ class MNormalFragment : Fragment() {
 
     val isProcessing = mvm.moveToNextSeq()
     if (!isProcessing) {
+      bd.vMNLoading.fadeDim(show = false)
       setGuideAnimation(mvm.currentSeq, true)
       bd.clMNCountDown.visibility = View.GONE
       bd.btnMNShooting.apply {
@@ -342,15 +365,23 @@ class MNormalFragment : Fragment() {
       mCountDown.cancel()
       Log.v("몇단계?", "Max repeats reached, stopping the loop")
     } else {
-      setGuideAnimation(mvm.currentSeq, false)
       val seqCount = "${mvm.getSeqIndex() + 1}. ${mvm.currentSeq.displayName} / ${mvm.allSeqs.size}"
       viewModel.setCountDownFlag(false)
       bd.ivMNFrame.visibility = View.VISIBLE
-      startFadeIn(bd.ivMNFrame)
-      bd.ivMNFrame.setImageDrawable(
-        ContextCompat.getDrawable(requireContext(), R.drawable.drawable_seq_6)
-      )
-      startLookUpAnimation()
+
+      val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
+      setGlideIv(res)
+      bd.tvMNSeq.apply {
+        text = mvm.currentSeq.displayName
+        visibility = View.VISIBLE
+        alpha = 1.0f
+      }
+      bd.clMNSeqGuide.animateGuideToCorner(bd.clMN, 1.5f, time) {
+        bd.vMNLoading.fadeDim(show = false)
+      }
+      setGuideAnimation(mvm.currentSeq, false)
+
+//      startLookUpAnimation()
       bd.btnMNShooting.apply {
         width = 150
         height = 150
@@ -368,35 +399,56 @@ class MNormalFragment : Fragment() {
     isCountDown = false
   }
 
-  /**
-   * 가이드 프레임(ivMNFrame) 상단 마진 조절 (0 ~ 120dp, 5단위)
-   */
-  private fun initFrameMarginControl() {
-    val initialMargin = prefsUtil.getGuideFrameMarginTop(120)
-    applyFrameMargin(initialMargin)
+  fun setGlideIv(rscDrawable: Int) {
+    Glide.with(this)
+      .asGif()
+      .load(rscDrawable)
+      .into(bd.ivMNFrame)
+  }
 
-    bd.tvMNFrameMarginUp.setOnClickListener {
-      val currentMargin = prefsUtil.getGuideFrameMarginTop(120)
-      val newMargin = (currentMargin - 10).coerceAtLeast(0) // 위로 누르면 5단위 축소
-      applyFrameMargin(newMargin)
-      prefsUtil.setGuideFrameMarginTop(newMargin)
-    }
-
-    bd.tvMNFrameMarginDown.setOnClickListener {
-      val currentMargin = prefsUtil.getGuideFrameMarginTop(120)
-      val newMargin = (currentMargin + 10).coerceAtMost(480) // 아래로 누르면 5단위 증가 (max 120)
-      applyFrameMargin(newMargin)
-      prefsUtil.setGuideFrameMarginTop(newMargin)
+  private fun preloadGuides() {
+    val heavyResIds = listOf(
+      R.drawable.guide_resting,
+      R.drawable.guide_neck_extention
+    )
+    heavyResIds.forEach { resId ->
+      Glide.with(this)
+        .load(resId)
+        .diskCacheStrategy(DiskCacheStrategy.ALL)
+        .preload()
     }
   }
 
-  private fun applyFrameMargin(marginDp: Int) {
-    val density = resources.displayMetrics.density
-    val marginPx = (marginDp * density).toInt()
-    val params = bd.ivMNFrame.layoutParams as? ViewGroup.MarginLayoutParams
-    params?.let {
-      it.topMargin = marginPx
-      bd.ivMNFrame.layoutParams = it
-    }
-  }
+//
+//  /**
+//   * 가이드 프레임(ivMNFrame) 상단 마진 조절 (0 ~ 120dp, 5단위)
+//   */
+//  private fun initFrameMarginControl() {
+//    val initialMargin = prefsUtil.getGuideFrameMarginTop(120)
+//    applyFrameMargin(initialMargin)
+//
+//    bd.tvMNFrameMarginUp.setOnClickListener {
+//      val currentMargin = prefsUtil.getGuideFrameMarginTop(120)
+//      val newMargin = (currentMargin - 10).coerceAtLeast(0) // 위로 누르면 5단위 축소
+//      applyFrameMargin(newMargin)
+//      prefsUtil.setGuideFrameMarginTop(newMargin)
+//    }
+//
+//    bd.tvMNFrameMarginDown.setOnClickListener {
+//      val currentMargin = prefsUtil.getGuideFrameMarginTop(120)
+//      val newMargin = (currentMargin + 10).coerceAtMost(480) // 아래로 누르면 5단위 증가 (max 120)
+//      applyFrameMargin(newMargin)
+//      prefsUtil.setGuideFrameMarginTop(newMargin)
+//    }
+//  }
+//
+//  private fun applyFrameMargin(marginDp: Int) {
+//    val density = resources.displayMetrics.density
+//    val marginPx = (marginDp * density).toInt()
+//    val params = bd.ivMNFrame.layoutParams as? ViewGroup.MarginLayoutParams
+//    params?.let {
+//      it.topMargin = marginPx
+//      bd.ivMNFrame.layoutParams = it
+//    }
+//  }
 }

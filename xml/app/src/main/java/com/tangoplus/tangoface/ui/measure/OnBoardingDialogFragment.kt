@@ -124,7 +124,7 @@ class OnBoardingDialogFragment : DialogFragment(), PreCheckListCheckListener {
 				Log.v("Insert", "insert Success")
 			}
 			startDismissWithRipple(bd.flOBD, touchX, touchY) {
-				ivm.isFinishInput.value = true
+				ivm.completeInput()
 				dismissAllowingStateLoss()
 			}
 		}
@@ -173,7 +173,7 @@ class OnBoardingDialogFragment : DialogFragment(), PreCheckListCheckListener {
 			setTitle("알림")
 			setMessage("체크리스트 선택을 건너뛰시겠습니까?")
 			setPositiveButton("예") { _, _ ->
-				ivm.isFinishInput.value = true
+				ivm.completeInput()
 				dismiss()
 			}
 			setNegativeButton("아니오") { _, _ -> }

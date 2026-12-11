@@ -95,6 +95,7 @@ import com.orbbec.obsensor.HoleFillingFilter
 import com.orbbec.obsensor.Pipeline
 import com.orbbec.obsensor.types.CameraDistortion
 import com.orbbec.obsensor.types.FrameType
+import com.tangoplus.tangoface.R
 import com.tangoplus.tangoface.domain.opencv.HsvColorTracker
 import com.tangoplus.tangoface.domain.util.BitmapUtility.faceOutLineIndexes
 import com.tangoplus.tangoface.domain.util.FileUtility.getMoireFileName
@@ -236,13 +237,6 @@ class MeasureViewModel : ViewModel() {
 	// 측정 초기화
 	var initMeasure = MutableLiveData(true)
 
-//	val resultTargetFs = JSONArray()
-//	val hsvColorJo = JSONObject()
-//	val hsvFLCoordinatesMap = JSONArray() // 484개의 얼굴좌표 담는 곳
-//	val hsvPLCoordinatesMap = JSONArray()
-//	var hsvMediaFileName = ""
-
-
 	// 중간 임시 저장 좌표들 ( seq 1개씩만 )
 	var tempCoordinateMap = JSONArray()
 	var tempHairLineMap = JSONArray()
@@ -265,6 +259,15 @@ class MeasureViewModel : ViewModel() {
 	var relativeCoordinate = mutableListOf<Pair<Float, Float>>() // 상대좌표
 	var current3DCoordinate = mutableListOf<Triple<Float, Float, Float>>() // 절대 좌표
 
+	// ---------------------------- # 저장 전 #-------------------------
+	val guideMaps = mapOf<Sequence, Pair<Int, Long>>(
+		Sequence.COMFORT to Pair(R.drawable.guide_resting, 3000L),
+		Sequence.OCCLUSAL to Pair(R.drawable.guide_occlusal, 3000L),
+		Sequence.JAW_LEFT_TILT to Pair(R.drawable.guide_jaw_tilt, 8000L),
+		Sequence.JAW_RIGHT_TILT to Pair(R.drawable.guide_jaw_tilt, 8000L),
+		Sequence.JAW_OPENING to Pair(R.drawable.guide_jaw_opening, 3000L),
+		Sequence.NECK_EXTENTION to Pair(R.drawable.guide_neck_extention, 3000L)
+	)
 	// ---------------------------- # 저장 전 #-------------------------
 	val mergedJA = JSONArray()
 	var currentUserSn = -1

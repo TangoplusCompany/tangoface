@@ -191,7 +191,7 @@ class ModelScanFragment : Fragment() {
                 uuid = mvm.currentUUID.ifBlank { svm.uiState.value.sessionId }
             )
             svm.saveUserInfoAndPersistToDb(requireContext(), userInfo)
-            ivm.isFinishInput.value = false
+            ivm.completeInput()
         }
     }
 
@@ -224,7 +224,7 @@ class ModelScanFragment : Fragment() {
         ivm.birthdayValue.value = "날짜 선택"
         ivm.nationalityValue.value = ""
         ivm.isShownBtn = false
-        ivm.isFinishInput.value = false
+        ivm.completeInput()
         mvm.currentUUID = ""
     }
 

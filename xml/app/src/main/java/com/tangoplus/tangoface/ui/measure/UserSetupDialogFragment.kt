@@ -269,7 +269,7 @@ class UserSetupDialogFragment : DialogFragment() {
 					}, 300)
 				}
 				1 -> {
-					ivm.isFinishInput.value = true
+					ivm.completeInput()
 					dismiss()
 				}
 			}
@@ -332,7 +332,7 @@ class UserSetupDialogFragment : DialogFragment() {
 				val uuid = generateCustomUUID(ivm.nameValue.value, ivm.mobileValue.value, ivm.birthdayValue.value,ivm.genderValue.value,key)
 				Log.v("createdUUID", uuid)
 				mvm.currentUUID = uuid
-				ivm.isFinishInput.value = true
+				ivm.completeInput()
 				dismiss()
 			}
 			setNegativeButton("아니오") { _, _ -> }

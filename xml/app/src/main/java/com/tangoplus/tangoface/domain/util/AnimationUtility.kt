@@ -2,6 +2,8 @@ package com.tangoplus.tangoface.domain.util
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.view.View
@@ -178,6 +180,90 @@ object AnimationUtility {
 		}
 	}
 
+	private const val TAG_GUIDE_ANIMATOR = -987654
+
+	fun View.animateGuideToCorner(
+		targetAreaView: View,
+		startScale: Float = 2.0f,
+		holdDuration: Long = 750L,
+		moveDuration: Long = 1000L,
+		onGuideVisible: (() -> Unit)? = null
+	) {
+		// 1. 이전 애니메이션이 돌고 있다면 즉시 취소
+		(getTag(TAG_GUIDE_ANIMATOR) as? AnimatorSet)?.cancel()
+		animate().cancel()
+
+		visibility = View.VISIBLE
+		alpha = 0f
+
+		post {
+			translationX = 0f
+			translationY = 0f
+			val myLoc = IntArray(2).apply { getLocationInWindow(this) }
+			val currentCenterX = myLoc[0] + width / 2f
+			val currentCenterY = myLoc[1] + height / 2f
+
+			val targetLoc = IntArray(2).apply { targetAreaView.getLocationInWindow(this) }
+			val targetCenterX = targetLoc[0] + targetAreaView.width / 2f
+			val targetCenterY = targetLoc[1] + targetAreaView.height / 2f
+
+			translationX = targetCenterX - currentCenterX
+			translationY = targetCenterY - currentCenterY
+			scaleX = startScale
+			scaleY = startScale
+
+			// 2. [1단계] 페이드인 (0.2초)
+			val fadeInAnim = ObjectAnimator.ofFloat(this, View.ALPHA, 0f, 0.90f).apply {
+				duration = 200L
+				addListener(object : AnimatorListenerAdapter() {
+					override fun onAnimationEnd(animation: Animator) {
+						// 페이드인이 끝난 직후(0.2초 시점)에 딤 해제 콜백 호출
+						onGuideVisible?.invoke()
+					}
+				})
+			}
+
+			// 3. [2단계] holdDuration(3000L) 대기 후 제자리 이동 및 축소
+			val moveToCornerAnim = AnimatorSet().apply {
+				playTogether(
+					ObjectAnimator.ofFloat(this@animateGuideToCorner, View.TRANSLATION_X, translationX, 0f),
+					ObjectAnimator.ofFloat(this@animateGuideToCorner, View.TRANSLATION_Y, translationY, 0f),
+					ObjectAnimator.ofFloat(this@animateGuideToCorner, View.SCALE_X, startScale, 1f),
+					ObjectAnimator.ofFloat(this@animateGuideToCorner, View.SCALE_Y, startScale, 1f)
+				)
+				startDelay = holdDuration
+				duration = moveDuration
+				interpolator = AccelerateDecelerateInterpolator()
+			}
+
+			// 4. 순차 실행
+			AnimatorSet().apply {
+				playSequentially(fadeInAnim, moveToCornerAnim)
+				setTag(TAG_GUIDE_ANIMATOR, this)
+				start()
+			}
+		}
+	}
+	fun View.fadeDim(show: Boolean, targetAlpha: Float = 0.35f, duration: Long = 250L) {
+		animate().cancel()
+		if (show) {
+			if (visibility != View.VISIBLE) {
+				alpha = 0f
+				visibility = View.VISIBLE
+			}
+			animate()
+				.alpha(targetAlpha)
+				.setDuration(duration)
+				.start()
+		} else {
+			if (visibility != View.VISIBLE) return
+			animate()
+				.alpha(0f)
+				.setDuration(duration)
+				.withEndAction { visibility = View.GONE }
+				.start()
+		}
+	}
 	fun crossFadeViews(oldView: View, newView: View) {
 		// 기존 리사이클러뷰 페이드 아웃
 		oldView.animate()
