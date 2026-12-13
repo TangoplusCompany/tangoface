@@ -436,7 +436,7 @@ class DepthCameraActivity : BaseActivity(), FaceLandmarkerHelper.LandmarkerListe
 						depthFrame?.let { frame ->
 							if (isInit) return@let
 
-							// TODO 실시간 STREAM에서는 사용하지는 않음.
+							// 실시간 STREAM에서는 사용하지는 않음.
 //							val w = frame.width
 //							val h = frame.height
 //							val depthByteData = ByteArray(w * h * 2)
@@ -577,9 +577,6 @@ class DepthCameraActivity : BaseActivity(), FaceLandmarkerHelper.LandmarkerListe
 				initSettings()
 				mvm.initMeasure.value = false
 			}
-		}
-		ivm.isFinishInput.observe(this) {
-			Log.v("인풋", "2: ${ivm.nameValue.value}, ${ivm.mobileValue.value}, ${ivm.genderValue.value}, ${ivm.birthdayValue.value}, ${ivm.nationalityValue.value}")
 		}
 		prefsUtil = PreferenceUtility(this@DepthCameraActivity)
 

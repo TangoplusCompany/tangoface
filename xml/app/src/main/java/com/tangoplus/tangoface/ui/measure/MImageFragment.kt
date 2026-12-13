@@ -210,14 +210,14 @@ class MImageFragment : Fragment() {
 										mainVm.currentResult.value = result
 										(activity as MainActivity).navigateToMeasureHistoryInformation(result.measureType)
 										initSettings()
-										ivm.isFinishInput.value = false
+										ivm.completeInput()
 									} else {
-										ivm.isFinishInput.value = false
+										ivm.completeInput()
 									}
 								} catch (e: Exception) {
 									Log.e("LoadingError", "Error: ${e.message}", e)
 									UXUtility.startLongVibrate(requireContext())
-									ivm.isFinishInput.value = false
+									ivm.completeInput()
 								}
 							}
 						}

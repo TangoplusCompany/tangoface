@@ -1,6 +1,5 @@
 package com.tangoplus.tangoface.ui.measure
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -15,14 +14,16 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.tangoplus.tangoface.R
 import com.tangoplus.tangoface.data.db.FaceDao
 import com.tangoplus.tangoface.data.db.FaceDatabase
 import com.tangoplus.tangoface.data.db.FaceStatic.Companion.getCurrentDateTime
 import com.tangoplus.tangoface.databinding.FragmentMExpertBinding
+import com.tangoplus.tangoface.domain.util.AnimationUtility.animateGuideToCorner
+import com.tangoplus.tangoface.domain.util.AnimationUtility.fadeDim
 import com.tangoplus.tangoface.domain.util.AnimationUtility.startFadeIn
 import com.tangoplus.tangoface.domain.util.ClassifyUtility.calculateHorizontalRatio
 import com.tangoplus.tangoface.domain.util.FileUtility.setOnSingleClickListener
@@ -41,7 +42,6 @@ import com.tangoplus.tangoface.ui.main.MainActivity
 import com.tangoplus.tangoface.ui.main.vm.MainViewModel
 import com.tangoplus.tangoface.ui.measure.vm.InputViewModel
 import com.tangoplus.tangoface.ui.measure.vm.MeasureViewModel
-import com.tangoplus.tangoface.ui.settings.GyroDialogFragment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -90,14 +90,9 @@ class MExpertFragment : Fragment() {
 
             when (mvm.currentSeq) {
               Sequence.JAW_LEFT_TILT, Sequence.JAW_RIGHT_TILT -> {
-                val tiltDrawable = if (mvm.currentSeq == Sequence.JAW_LEFT_TILT) R.drawable.drawable_seq_2 else R.drawable.drawable_seq_3
-                setJawTiltGuideText(mvm.currentSeq)
-                bd.ivMEFrame.setFramesAndStart(
-                  drawableResIds = listOf(R.drawable.drawable_seq_1, tiltDrawable, R.drawable.drawable_seq_4, R.drawable.drawable_seq_23_done),
-                  accentColor = ContextCompat.getColor(requireActivity(), R.color.accent),
-                  onFinished = { } // bd.ivMEFrame.setImageDrawable(ContextCompat.getDrawable(requireContext(), R.drawable.drawable_seq_1))
-                )
+                setJawTiltRecordingGuideText(mvm.currentSeq)
                 mvm.startVideoRecording(requireActivity()) {
+                  cancelJawTiltGuideText()
 //                  mvm.resultBundleToJson(mvm.currentSeq)
                   Log.v("동적 저장완료", "jawOpening: ${isJawOpeningSave},bitmap: ${mvm.maxJawOpeningBitmap}")
                   if (mvm.currentSeq == Sequence.JAW_RIGHT_TILT &&  !isJawOpeningSave && mvm.maxJawOpeningBitmap != null) {
@@ -122,6 +117,7 @@ class MExpertFragment : Fragment() {
 
               else -> {
                 mvm.startScan()
+                bd.vMELoading.fadeDim(show = true, targetAlpha = 1f)
                 playSound(R.raw.camera_shutter)
                 lifecycleScope.launch {
                   viewModel.setContourSave(true) // 컨투어를 위한 shortArray 추출 및 저장
@@ -173,7 +169,23 @@ class MExpertFragment : Fragment() {
     super.onViewCreated(view, savedInstanceState)
 
     prefsUtil = PreferenceUtility(requireActivity())
-    initFrameMarginControl()
+    preloadGuides()
+    ivm.isFinishInput.observe(viewLifecycleOwner) { isFinished ->
+      if (isFinished && ivm.consumeGuideEvent()) {
+        viewLifecycleOwner.lifecycleScope.launch {
+          delay(50L)
+          val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
+          bd.tvMESeq.apply {
+            text = mvm.currentSeq.displayName
+            visibility = View.VISIBLE
+            alpha = 1.0f
+          }
+          bd.clMESeqGuide.animateGuideToCorner(bd.clME, 1.5f, time)
+          setGlideIv(res)
+        }
+      }
+    }
+
     bd.btnMEShooting.setOnSingleClickListener {
       if (bd.btnMEShooting.text == "결과보기") {
 
@@ -287,49 +299,6 @@ class MExpertFragment : Fragment() {
     bd.clMECountDown.visibility = View.INVISIBLE
   }
 
-  private var lookUpAnimator: ValueAnimator? = null
-  fun startLookUpAnimation() {
-    val iv = bd.ivMEFrame
-    val container = bd.llMELookUpContainer
-    val arrow = bd.tvMELookUpArrow
-
-    iv.post {
-      // 1. 컨테이너(눈+화살표 전체)의 위치를 75%, 30% 지점으로 이동
-      val startX = iv.x + (iv.width * 0.8f) - (container.width / 2f)
-      val startY = iv.y + (iv.height * 0.25f)
-
-      container.x = startX
-      container.y = startY
-      container.visibility = View.VISIBLE
-
-      lookUpAnimator?.cancel()
-
-      lookUpAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 1500 // 1.5초
-        repeatCount = ValueAnimator.INFINITE // 무한 반복
-
-        addUpdateListener { animator ->
-          val fraction = animator.animatedValue as Float
-
-          // 2. 화살표(arrow)만 위로 이동
-          arrow.translationY = -100f * fraction
-
-          // 3. 화살표(arrow)만 투명도 조절
-          arrow.alpha = when {
-            fraction < 0.2f -> fraction / 0.2f
-            fraction > 0.7f -> (1f - fraction) / 0.3f
-            else -> 1f
-          }
-        }
-      }
-      lookUpAnimator?.start()
-    }
-  }
-
-  fun stopLookUpAnimation() {
-    lookUpAnimator?.cancel()
-    bd.llMELookUpContainer.visibility = View.INVISIBLE
-  }
   private fun setPreviousStep() {
     if (mvm.currentSeq != Sequence.JAW_RIGHT_TILT) mvm.moveToPreviousSeq()
 
@@ -348,6 +317,11 @@ class MExpertFragment : Fragment() {
     )
     bd.clMECountDown.visibility = View.GONE
     mCountDown.cancel()
+    bd.tvMESeq.apply {
+      text = mvm.currentSeq.displayName
+      visibility = View.VISIBLE
+      alpha = 1.0f
+    }
     setGuideAnimation(mvm.currentSeq, false)
 
     bd.btnMEShooting.apply {
@@ -359,8 +333,6 @@ class MExpertFragment : Fragment() {
       isEnabled = true
     }
 
-    val seqCount = "${mvm.getSeqIndex() + 1}. ${mvm.currentSeq.displayName}"
-    bd.tvMESeqCount.text = seqCount
     viewModel.setCountDownFlag(false)
 
     val ci =  mvm.getSeqIndex()
@@ -389,14 +361,17 @@ class MExpertFragment : Fragment() {
   }
 
   private fun setGuideAnimation(seq: Sequence, isEnded: Boolean) {
-    bd.btnMEShooting.isEnabled = false
-    bd.tvMEPrevious.isEnabled = false
+    cancelJawTiltGuideText()
+    if (!isEnded && (seq == Sequence.JAW_LEFT_TILT || seq == Sequence.JAW_RIGHT_TILT)) {
+      setJawTiltGuideText(seq)
+      return
+    }
     bd.tvMESeqGuide.apply {
       clearAnimation()
       text = if (isEnded) {
         "수고하셨습니다\n버튼을 눌러 결과를 확인해보세요"
       } else {
-        getGuideText(seq)
+        getGuideText(seq, isExpert = true)
       }
       visibility = View.VISIBLE
       animation = animationSet
@@ -409,7 +384,6 @@ class MExpertFragment : Fragment() {
   // ------! 타이머 control 시작 !------
   private fun startTimer() {
     // 시작 버튼 후 시작
-    guideHandler.postDelayed({stopLookUpAnimation()}, 1000)
     bd.btnMEShooting.isEnabled = false
     bd.tvMEPrevious.isEnabled = false
     Log.v("startTimer", "${mvm.currentSeq} / ${mvm.allSeqs.size}")
@@ -419,9 +393,11 @@ class MExpertFragment : Fragment() {
   }
 
   private fun updateUI() {
+
     mvm.stopScan()
     val isProcessing = mvm.moveToNextSeq()
     if (!isProcessing) {
+      bd.vMELoading.fadeDim(show = false)
       setGuideAnimation(mvm.currentSeq, true)
       bd.clMECountDown.visibility = View.GONE
       bd.btnMEShooting.apply {
@@ -435,48 +411,47 @@ class MExpertFragment : Fragment() {
       mCountDown.cancel()
       Log.v("몇단계?", "Max repeats reached, stopping the loop")
     } else {
-      setGuideAnimation(mvm.currentSeq, false)
 
-      val seqCount = "${mvm.getSeqIndex() + 1}. ${mvm.currentSeq.displayName} / ${mvm.progressSeqs.size}"
-      bd.tvMESeqCount.text = seqCount
       viewModel.setCountDownFlag(false)
       bd.ivMEFrame.visibility = View.VISIBLE
-      startFadeIn(bd.ivMEFrame)
 
-      if (mvm.currentSeq == Sequence.JAW_LEFT_TILT) {
-        lifecycleScope.launch {
-          delay(750)
-          val dialog  = JawGuideDialogFragment()
-          dialog.show(requireActivity().supportFragmentManager, "")
-        }
+      val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
+      setGlideIv(res)
+      bd.clMESeqGuide.animateGuideToCorner(bd.clME, 1.5f, time) {
+        bd.vMELoading.fadeDim(show = false)
       }
-      when (mvm.currentSeq) {
-        Sequence.JAW_LEFT_TILT, Sequence.JAW_RIGHT_TILT -> bd.ivMEFrame.setImageDrawable(
-          ContextCompat.getDrawable(
-            requireActivity(),
-            R.drawable.drawable_seq_1
-          )
-        )
-        Sequence.COMFORT -> bd.ivMEFrame.setImageDrawable(
-          ContextCompat.getDrawable(
-            requireActivity(),
-            R.drawable.drawable_seq_0
-          )
-        )
-//        Sequence.OCCLUSAL -> bd.ivMEFrame.setImageDrawable(
-//          ContextCompat.getDrawable(
-//            requireActivity(),
-//            R.drawable.drawable_seq_1
-//          )
-//        )
-        Sequence.NECK_EXTENTION -> {
-          bd.ivMEFrame.setImageDrawable(
-            ContextCompat.getDrawable(requireContext(), R.drawable.drawable_seq_6)
-          )
-          startLookUpAnimation()
-        }
-        else -> {}
+      bd.tvMESeq.apply {
+        text = mvm.currentSeq.displayName
+        visibility = View.VISIBLE
+        alpha = 1.0f
       }
+
+      Handler(Looper.getMainLooper()).postDelayed({
+        if (!isAdded) return@postDelayed
+        when (mvm.currentSeq) {
+          Sequence.JAW_LEFT_TILT -> {
+            bd.ivMEFrame.apply {
+              scaleX = 1f
+              alpha = 1f
+            }
+            setGuideAnimation(mvm.currentSeq, false)
+          }
+          Sequence.JAW_RIGHT_TILT -> {
+            bd.ivMEFrame.apply {
+              scaleX = -1f
+              alpha = 1f
+            }
+            setGuideAnimation(mvm.currentSeq, false)
+          }
+          else -> {
+            bd.ivMEFrame.scaleX = 1f
+            setGuideAnimation(mvm.currentSeq, false)
+          }
+        }
+      }, 100)
+
+
+
       bd.btnMEShooting.apply {
         width = 150
         height = 150
@@ -495,31 +470,44 @@ class MExpertFragment : Fragment() {
       viewModel.finishSequence()
     }, 1500)
     isCountDown = false
-//    bd.tvGoGallery.isEnabled = true
   }
 
 
   private fun setJawTiltGuideText(step: Sequence) {
+    val guideText = getGuideText(step, isExpert = true)
+    showSequentialGuideText(guideText, 3500L)
+  }
+
+  private fun setJawTiltRecordingGuideText(step: Sequence) {
     val guideText = when (step) {
-      Sequence.JAW_LEFT_TILT -> "1. 이빨을 맞물리려고 유지한 상태로\n아랫턱을 왼쪽으로 끝까지 움직여주세요|2. 입을 최대한 벌려주세요|3. 벌린 입을 앙다물면\n턱 가측 이동 단계가 종료됩니다."
-      Sequence.JAW_RIGHT_TILT -> "1. 이빨을 맞물리려고 유지한 상태로\n아랫턱을 오른쪽으로 끝까지 움직여주세요|2. 입을 최대한 벌려주세요|3. 벌린 입을 앙다물면\n턱 가측 이동 단계가 종료됩니다."
+      Sequence.JAW_LEFT_TILT -> "천천히 턱을 왼쪽으로 당겨주세요|입을 최대한 열어주세요|입을 앙 다물면 측정이 종료됩니다"
+      Sequence.JAW_RIGHT_TILT -> "천천히 턱을 오른쪽으로 당겨주세요|입을 최대한 열어주세요|입을 앙 다물면 측정이 종료됩니다"
       else -> return
     }
+    showSequentialGuideText(guideText, 2000L)
+  }
+
+  private fun showSequentialGuideText(guideText: String, delayMs: Long) {
+    if (guideText.isEmpty()) return
 
     cancelJawTiltGuideText()
-    val lines = guideText.split("|")
+    val lines = guideText.split("|").map { it.trim() }.filter { it.isNotEmpty() }
     var accumulatedDelay = 0L
 
-    lines.forEachIndexed { index, line ->
-      val currentDelay = 2000L
+    lines.forEach { line ->
       val runnable = Runnable {
-        bd.tvMESeqGuide.text = line
+        if (!isAdded) return@Runnable
+        bd.tvMESeqGuide.apply {
+          clearAnimation()
+          text = line
+          visibility = View.VISIBLE
+          startAnimation(animationSet)
+        }
       }
 
-      // 등록
       guideRunnables.add(runnable)
       guideHandler.postDelayed(runnable, accumulatedDelay)
-      accumulatedDelay += currentDelay
+      accumulatedDelay += delayMs
     }
   }
   fun cancelJawTiltGuideText() {
@@ -527,36 +515,29 @@ class MExpertFragment : Fragment() {
     guideRunnables.clear()
   }
 
-  /**
-   * 가이드 프레임(ivMEFrame) 상단 마진 조절 (0 ~ 120dp, 5단위)
-   */
-  private fun initFrameMarginControl() {
-    val initialMargin = prefsUtil.getGuideFrameMarginTop(120)
-    applyFrameMargin(initialMargin)
-
-    bd.tvMEFrameMarginUp.setOnClickListener {
-      val currentMargin = prefsUtil.getGuideFrameMarginTop(120)
-      val newMargin = (currentMargin - 10).coerceAtLeast(0) // 위로 누르면 5단위 축소
-      applyFrameMargin(newMargin)
-      prefsUtil.setGuideFrameMarginTop(newMargin)
-    }
-
-    bd.tvMEFrameMarginDown.setOnClickListener {
-      val currentMargin = prefsUtil.getGuideFrameMarginTop(120)
-      val newMargin = (currentMargin + 10).coerceAtMost(480) // 아래로 누르면 5단위 증가 (max 120)
-      applyFrameMargin(newMargin)
-      prefsUtil.setGuideFrameMarginTop(newMargin)
-    }
+  override fun onDestroyView() {
+    cancelJawTiltGuideText()
+    super.onDestroyView()
   }
 
-  private fun applyFrameMargin(marginDp: Int) {
-    val density = resources.displayMetrics.density
-    val marginPx = (marginDp * density).toInt()
-    val params = bd.ivMEFrame.layoutParams as? ViewGroup.MarginLayoutParams
-    params?.let {
-      it.topMargin = marginPx
-      bd.ivMEFrame.layoutParams = it
-    }
+  fun setGlideIv(rscDrawable: Int) {
+    Glide.with(this)
+      .asGif()
+      .load(rscDrawable)
+      .into(bd.ivMEFrame)
   }
 
+  private fun preloadGuides() {
+    val heavyResIds = listOf(
+      R.drawable.guide_resting,
+      R.drawable.guide_jaw_tilt,
+      R.drawable.guide_neck_extention
+    )
+    heavyResIds.forEach { resId ->
+      Glide.with(this)
+        .load(resId)
+        .diskCacheStrategy(DiskCacheStrategy.ALL)
+        .preload()
+    }
+  }
 }

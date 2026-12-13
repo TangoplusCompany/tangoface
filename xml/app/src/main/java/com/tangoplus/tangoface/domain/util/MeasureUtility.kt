@@ -55,12 +55,20 @@ object MeasureUtility {
 		fillAfter = true
 	}
 
-	fun getGuideText(seq: Sequence): String {
+	fun getGuideText(seq: Sequence, isExpert: Boolean = false): String {
 		return when (seq) {
 			Sequence.COMFORT -> "안녕하세요! 화면에 잘 보이게 위치해 주시고\n편한 상태로 입을 다물고 정면을 응시해주세요"
-			Sequence.NECK_EXTENTION -> "목을 편 상태입니다. 버튼을 누르고\n코 끝을 하늘을 향하게 턱을 들어주세요"
-			Sequence.JAW_LEFT_TILT -> "턱 가측 이동 측정입니다\n이를 맞물리고 이빨이 전부 보이게 미소 지은 상태로\n시작 버튼을 눌러주세요"
-			Sequence.JAW_RIGHT_TILT -> "턱 가측 이동 측정입니다\n이를 맞물리고 이빨이 전부 보이게 미소 지은 상태로\n시작 버튼을 눌러주세요"
+			Sequence.NECK_EXTENTION -> "목을 편 상태입니다. 버튼을 누르고\n코 끝이 하늘을 향하게 턱을 들어주세요"
+			Sequence.JAW_LEFT_TILT -> if (isExpert) {
+				"측정이 시작되면\n위 가이드대로 천천히 움직이세요.|미소지은 상태로 시작 버튼을 눌러주세요\n턱은 왼쪽 방향으로 움직여야 합니다"
+			} else {
+				""
+			}
+			Sequence.JAW_RIGHT_TILT -> if (isExpert) {
+				"측정이 시작되면\n위 가이드대로 천천히 움직이세요.|미소지은 상태로 시작 버튼을 눌러주세요\n턱은 오른쪽 방향으로 움직여야 합니다"
+			} else {
+				""
+			}
 			else -> ""
 		}
 	}
