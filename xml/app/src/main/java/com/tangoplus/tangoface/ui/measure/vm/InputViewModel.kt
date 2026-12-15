@@ -28,6 +28,10 @@ class InputViewModel : ViewModel() {
 	fun completeInput() {
 		_isFinishInput.value = true
 	}
+	fun resetInput() {
+		_isFinishInput.value = false
+	}
+
 	fun consumeGuideEvent() : Boolean {
 		if (isGuideShown) return false
 		isGuideShown = true

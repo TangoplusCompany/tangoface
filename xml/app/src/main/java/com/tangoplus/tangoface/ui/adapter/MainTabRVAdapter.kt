@@ -24,21 +24,21 @@ class MainTabRVAdapter(private val context: Context, private val tabs : List<Str
 //  val imgs = listOf(R.drawable.poster_main_0)
 
   val descs = listOf(
-    // 1. 사진 검사
+    // 간편 검사
+    "3D 카메라로 정면과 목 자세를 빠르고 간편하게 분석해요.\n" +
+      "⏱️ 약 40초 · 정면 ➔ 목폄 2단계",
+    // 정밀 검사
+    "3D 다각도 스캔으로 턱관절과 안면 밸런스를 종합 진단해요.\n" +
+      "⏱️ 약 1분 · 정면 ➔ 교합 ➔ 턱 가측(좌/우) 4단계",
+    // 사진 검사
     "기존 사진 1장으로 정면 얼굴 비율을 가볍게 확인해요.\n" +
       "⏱️ 약 15초 · 사진 1장 업로드",
 
-    // 2. 페이스 보우
+    // 페이스 보우
     "전용 페이스 보우를 착용해 턱관절 수평축과 비대칭을 측정해요.\n" +
       "⏱️ 약 30초 · 장비 착용 후 정면 스캔",
 
-    // 3. 정밀 검사
-    "3D 다각도 스캔으로 턱관절과 안면 밸런스를 종합 진단해요.\n" +
-      "⏱️ 약 1분 · 정면 ➔ 교합 ➔ 턱 가측(좌/우) 4단계",
 
-    // 4. 간편 검사
-    "3D 카메라로 정면과 목 자세를 빠르고 간편하게 분석해요.\n" +
-      "⏱️ 약 40초 · 정면 ➔ 목폄 2단계"
   )
   inner class MainTabViewHoler(v: View) : RecyclerView.ViewHolder(v) {
     val clMTI : ConstraintLayout = v.findViewById(R.id.clMTI)

@@ -9,19 +9,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-        <ImageView
-            android:id="@+id/ivMBFrame"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:alpha="0.5"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/constraintLayout1"
-            app:layout_constraintHeight_percent="1.2"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintVertical_bias="0.35"
-            app:srcCompat="@drawable/drawable_seq_0" />
-
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/clMBSeqGuide"
             android:layout_width="0dp"
@@ -59,7 +46,7 @@
                 android:paddingTop="8dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="8dp"
-                android:text="얼굴을 화면 중앙에 위치해주세요"
+                android:text="페이스 보우를 입에 물고\n빨간색이 정확히 인식되도록 맞춰주세요"
                 android:textColor="@color/white"
                 android:textSize="22dp"
                 android:visibility="visible"

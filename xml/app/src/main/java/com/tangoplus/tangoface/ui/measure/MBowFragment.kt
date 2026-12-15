@@ -20,11 +20,10 @@ import com.tangoplus.tangoface.data.db.FaceDao
 import com.tangoplus.tangoface.data.db.FaceDatabase
 import com.tangoplus.tangoface.data.db.FaceStatic.Companion.getCurrentDateTime
 import com.tangoplus.tangoface.databinding.FragmentMBowBinding
-import com.tangoplus.tangoface.domain.util.AnimationUtility.startFadeIn
 import com.tangoplus.tangoface.domain.util.FileUtility.setOnSingleClickListener
 import com.tangoplus.tangoface.domain.util.FileUtility.toFaceStatic
 import com.tangoplus.tangoface.domain.util.FileUtility.toJsonString
-import com.tangoplus.tangoface.domain.util.MeasureUtility.animationSet
+import com.tangoplus.tangoface.domain.util.MeasureUtility.createGuideTextAnimation
 import com.tangoplus.tangoface.domain.util.MeasureUtility.getGuideText
 import com.tangoplus.tangoface.domain.util.PreferenceUtility
 import com.tangoplus.tangoface.domain.util.UXUtility.playSound
@@ -233,13 +232,14 @@ class MBowFragment : Fragment() {
         getGuideText(seq)
       }
       visibility = View.VISIBLE
-      animation = animationSet
+      startAnimation(createGuideTextAnimation())
     }
   }
 
   // ------! 타이머 control 시작 !------
   private fun startTimer() {
     // 시작 버튼 후 시작
+    isCountDown = true
     bd.btnMBShooting.isEnabled = false
     Log.v("startTimer", "${mvm.currentSeq} / ${mvm.allSeqs.size}")
     mCountDown.start()
@@ -265,11 +265,6 @@ class MBowFragment : Fragment() {
     } else {
       setGuideAnimation(mvm.currentSeq, false)
       viewModel.setCountDownFlag(false)
-      bd.ivMBFrame.visibility = View.VISIBLE
-      startFadeIn(bd.ivMBFrame)
-      bd.ivMBFrame.setImageDrawable(
-        ContextCompat.getDrawable(requireContext(), R.drawable.drawable_seq_6)
-      )
       bd.btnMBShooting.apply {
         width = 150
         height = 150

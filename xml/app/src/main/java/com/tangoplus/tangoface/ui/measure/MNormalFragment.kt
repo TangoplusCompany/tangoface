@@ -1,6 +1,5 @@
 package com.tangoplus.tangoface.ui.measure
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -24,15 +23,15 @@ import com.tangoplus.tangoface.data.db.FaceDatabase
 import com.tangoplus.tangoface.data.db.FaceStatic.Companion.getCurrentDateTime
 import com.tangoplus.tangoface.databinding.FragmentMNormalBinding
 import com.tangoplus.tangoface.domain.util.AnimationUtility.animateGuideToCorner
+import com.tangoplus.tangoface.domain.util.AnimationUtility.cancelGuideAnimation
 import com.tangoplus.tangoface.domain.util.AnimationUtility.fadeDim
-import com.tangoplus.tangoface.domain.util.AnimationUtility.startFadeIn
 import com.tangoplus.tangoface.domain.util.ClassifyUtility.calculateHorizontalRatio
 import com.tangoplus.tangoface.domain.util.FileUtility.setOnSingleClickListener
 import com.tangoplus.tangoface.domain.util.FileUtility.toFaceStatic
 import com.tangoplus.tangoface.domain.util.FileUtility.toJsonString
 import com.tangoplus.tangoface.domain.util.LandmarkUtility.calculateScreenX
 import com.tangoplus.tangoface.domain.util.LandmarkUtility.calculateScreenY
-import com.tangoplus.tangoface.domain.util.MeasureUtility.animationSet
+import com.tangoplus.tangoface.domain.util.MeasureUtility.createGuideTextAnimation
 import com.tangoplus.tangoface.domain.util.MeasureUtility.getGuideText
 import com.tangoplus.tangoface.domain.util.PreferenceUtility
 import com.tangoplus.tangoface.domain.util.UXUtility.playSound
@@ -110,12 +109,24 @@ class MNormalFragment : Fragment() {
               // 이 블록 안의 코드는 애니메이션이 왕복을 마치고 완전히 멈췄을 때 실행됩니다.
               viewModel.finishSequence()
               updateUI()
+            } else {
+              bd.vMNLoading.fadeDim(show = false)
+              mvm.stopScan()
+              viewModel.setCountDownFlag(false)
+              viewModel.finishSequence()
+              bd.btnMNShooting.isEnabled = true
+              isCountDown = false
+              Toast.makeText(requireContext(), "촬영에 실패했습니다. 다시 시도해주세요", Toast.LENGTH_SHORT).show()
             }
           }
         } else {
           Toast.makeText(requireContext(), "얼굴 인식에 문제가 발생했습니다. 다시 시도해주세요", Toast.LENGTH_SHORT).show()
-          updateUI()
+          bd.clMNCountDown.visibility = View.GONE
+          mCountDown.cancel()
           mvm.stopScan()
+          viewModel.setCountDownFlag(false)
+          bd.btnMNShooting.isEnabled = true
+          isCountDown = false
         }
       }
     }
@@ -137,14 +148,8 @@ class MNormalFragment : Fragment() {
       if (isFinished && ivm.consumeGuideEvent()) {
         viewLifecycleOwner.lifecycleScope.launch {
           delay(50L)
-          val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
-          bd.tvMNSeq.apply {
-            text = mvm.currentSeq.displayName
-            visibility = View.VISIBLE
-            alpha = 1.0f
-          }
-          bd.clMNSeqGuide.animateGuideToCorner(bd.clMN, 1.5f, time)
-          setGlideIv(res)
+          if (!isAdded) return@launch
+          showSequenceGuide(mvm.currentSeq)
         }
       }
     }
@@ -319,7 +324,6 @@ class MNormalFragment : Fragment() {
 //  }
 
   private fun setGuideAnimation(seq: Sequence, isEnded: Boolean) {
-    bd.btnMNShooting.isEnabled = false
     bd.tvMNSeqGuide.apply {
       clearAnimation()
       text = if (isEnded) {
@@ -328,8 +332,36 @@ class MNormalFragment : Fragment() {
         getGuideText(seq)
       }
       visibility = View.VISIBLE
-      animation = animationSet
+      startAnimation(createGuideTextAnimation())
     }
+  }
+
+  private fun showSequenceGuide(seq: Sequence, onGuideVisible: (() -> Unit)? = null) {
+    val guideRes = when (seq) {
+      Sequence.COMFORT -> R.drawable.guide_resting
+      Sequence.NECK_EXTENTION -> R.drawable.guide_neck_extention
+      else -> null
+    }
+    val time = mvm.guideMaps[seq]?.second ?: 3000L
+
+    if (guideRes != null) {
+      bd.cvMNFrame.visibility = View.VISIBLE
+      bd.ivMNFrame.apply {
+        visibility = View.VISIBLE
+        alpha = 1f
+      }
+      setGlideIv(guideRes)
+    } else {
+      Glide.with(this).clear(bd.ivMNFrame)
+      bd.cvMNFrame.visibility = View.GONE
+    }
+    bd.tvMNSeq.apply {
+      text = seq.displayName
+      visibility = View.VISIBLE
+      alpha = 1.0f
+    }
+    setGuideAnimation(seq, false)
+    bd.clMNSeqGuide.animateGuideToCorner(bd.clMN, 1.5f, time, onGuideVisible = onGuideVisible)
   }
 
   private val guideHandler = Handler(Looper.getMainLooper())
@@ -339,6 +371,8 @@ class MNormalFragment : Fragment() {
   private fun startTimer() {
     // 시작 버튼 후 시작
 //    guideHandler.postDelayed({stopLookUpAnimation()}, 1000)
+    isCountDown = true
+    bd.clMNSeqGuide.cancelGuideAnimation(snapToCorner = true)
     bd.btnMNShooting.isEnabled = false
     Log.v("startTimer", "${mvm.currentSeq} / ${mvm.allSeqs.size}")
     mCountDown.start()
@@ -352,6 +386,9 @@ class MNormalFragment : Fragment() {
     val isProcessing = mvm.moveToNextSeq()
     if (!isProcessing) {
       bd.vMNLoading.fadeDim(show = false)
+      bd.clMNSeqGuide.cancelGuideAnimation(snapToCorner = true)
+      Glide.with(this).clear(bd.ivMNFrame)
+      bd.cvMNFrame.visibility = View.GONE
       setGuideAnimation(mvm.currentSeq, true)
       bd.clMNCountDown.visibility = View.GONE
       bd.btnMNShooting.apply {
@@ -367,22 +404,13 @@ class MNormalFragment : Fragment() {
     } else {
       val seqCount = "${mvm.getSeqIndex() + 1}. ${mvm.currentSeq.displayName} / ${mvm.allSeqs.size}"
       viewModel.setCountDownFlag(false)
-      bd.ivMNFrame.visibility = View.VISIBLE
-
-      val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
-      setGlideIv(res)
-      bd.tvMNSeq.apply {
-        text = mvm.currentSeq.displayName
-        visibility = View.VISIBLE
-        alpha = 1.0f
-      }
-      bd.clMNSeqGuide.animateGuideToCorner(bd.clMN, 1.5f, time) {
+      showSequenceGuide(mvm.currentSeq) {
         bd.vMNLoading.fadeDim(show = false)
       }
-      setGuideAnimation(mvm.currentSeq, false)
 
 //      startLookUpAnimation()
       bd.btnMNShooting.apply {
+        text = ""
         width = 150
         height = 150
         background = ContextCompat.getDrawable(context, R.drawable.btn_camera)
@@ -397,6 +425,12 @@ class MNormalFragment : Fragment() {
       viewModel.finishSequence()
     }, 1500)
     isCountDown = false
+  }
+
+  override fun onDestroyView() {
+    mCountDown.cancel()
+    bd.clMNSeqGuide.cancelGuideAnimation(snapToCorner = false)
+    super.onDestroyView()
   }
 
   fun setGlideIv(rscDrawable: Int) {

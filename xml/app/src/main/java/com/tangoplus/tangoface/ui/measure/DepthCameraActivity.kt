@@ -704,29 +704,27 @@ class DepthCameraActivity : BaseActivity(), FaceLandmarkerHelper.LandmarkerListe
 					rightEarPoint.y
 				)
 				val horizonBoolean = when (mvm.currentSeq) {
-					Sequence.COMFORT, Sequence.NECK_EXTENTION -> true
-					else -> horizontalLineVector in 115f..180f
+					Sequence.NECK_EXTENTION -> true // 목폄(고개 들기) 단계만 정면 체크 제외
+					else -> horizontalLineVector in 110f..180f
 				}
 
 				bd.overlay.setHorizon(horizonBoolean)
 
-				// verti state 설정
+				// verti state 설정 (정면 유도용 색상 가이드 - 넉넉한 허용 범위 적용)
 				val vertiBoolean = when (mvm.currentSeq) {
-					Sequence.COMFORT, Sequence.NECK_EXTENTION,-> true // 5 목폄 상태일때만
-					else -> if (eyeDistanceGap < 0.35f) true else false
+					Sequence.NECK_EXTENTION -> true
+					else -> eyeDistanceGap < 0.65f
 				}
 				val eyeSlope = calculateSlope(leftEye.x, leftEye.y, rightEye.x, rightEye.y)
-				// 눈 가로 선 (얼굴이 360도 방향을 x, y 방향 회전)
-//                Log.v("슬롭봐보기", "$eyeSlope")
+				// 눈 가로 선 (얼굴이 360도 방향을 x, y 방향 회전, ±15도 허용)
 				val eyeParallel = when (mvm.currentSeq) {
-					Sequence.COMFORT, Sequence.NECK_EXTENTION, -> true
-					else -> (eyeSlope in 167.5f..187.5f) || (eyeSlope in -187.5f..-167.5f)
+					Sequence.NECK_EXTENTION -> true
+					else -> abs(eyeSlope) >= 165f
 				}
 				val vertiMediator = vertiBoolean && eyeParallel
 
 				bd.overlay.setVerti(vertiMediator)
 			}
-			// Force a redraw
 			bd.overlay.invalidate()
 
 //			if (ivm.isFinishInput.value == true && resultBundle.result.faceLandmarks()
@@ -876,9 +874,6 @@ class DepthCameraActivity : BaseActivity(), FaceLandmarkerHelper.LandmarkerListe
 		requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 		super.finish()
 	}
-
-
-
 
 
 	private fun initSettings() {

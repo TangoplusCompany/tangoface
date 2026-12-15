@@ -23,15 +23,15 @@ import com.tangoplus.tangoface.data.db.FaceDatabase
 import com.tangoplus.tangoface.data.db.FaceStatic.Companion.getCurrentDateTime
 import com.tangoplus.tangoface.databinding.FragmentMExpertBinding
 import com.tangoplus.tangoface.domain.util.AnimationUtility.animateGuideToCorner
+import com.tangoplus.tangoface.domain.util.AnimationUtility.cancelGuideAnimation
 import com.tangoplus.tangoface.domain.util.AnimationUtility.fadeDim
-import com.tangoplus.tangoface.domain.util.AnimationUtility.startFadeIn
 import com.tangoplus.tangoface.domain.util.ClassifyUtility.calculateHorizontalRatio
 import com.tangoplus.tangoface.domain.util.FileUtility.setOnSingleClickListener
 import com.tangoplus.tangoface.domain.util.FileUtility.toFaceStatic
 import com.tangoplus.tangoface.domain.util.FileUtility.toJsonString
 import com.tangoplus.tangoface.domain.util.LandmarkUtility.calculateScreenX
 import com.tangoplus.tangoface.domain.util.LandmarkUtility.calculateScreenY
-import com.tangoplus.tangoface.domain.util.MeasureUtility.animationSet
+import com.tangoplus.tangoface.domain.util.MeasureUtility.createGuideTextAnimation
 import com.tangoplus.tangoface.domain.util.MeasureUtility.getGuideText
 import com.tangoplus.tangoface.domain.util.MeasureUtility.showPreviousDialog
 import com.tangoplus.tangoface.domain.util.PreferenceUtility
@@ -141,6 +141,15 @@ class MExpertFragment : Fragment() {
                     // 이 블록 안의 코드는 애니메이션이 왕복을 마치고 완전히 멈췄을 때 실행됩니다.
                     viewModel.finishSequence()
                     updateUI()
+                  } else {
+                    bd.vMELoading.fadeDim(show = false)
+                    mvm.stopScan()
+                    viewModel.setCountDownFlag(false)
+                    viewModel.finishSequence()
+                    bd.btnMEShooting.isEnabled = true
+                    bd.tvMEPrevious.isEnabled = true
+                    isCountDown = false
+                    Toast.makeText(requireContext(), "촬영에 실패했습니다. 다시 시도해주세요", Toast.LENGTH_SHORT).show()
                   }
                 }
               }
@@ -148,9 +157,13 @@ class MExpertFragment : Fragment() {
           }
         } else {
           Toast.makeText(requireContext(), "얼굴 인식에 문제가 발생했습니다. 다시 시도해주세요", Toast.LENGTH_SHORT).show()
-          updateUI()
-          setPreviousStep()
+          bd.clMECountDown.visibility = View.GONE
+          mCountDown.cancel()
           mvm.stopScan()
+          viewModel.setCountDownFlag(false)
+          bd.btnMEShooting.isEnabled = true
+          bd.tvMEPrevious.isEnabled = true
+          isCountDown = false
         }
       }
     }
@@ -174,14 +187,8 @@ class MExpertFragment : Fragment() {
       if (isFinished && ivm.consumeGuideEvent()) {
         viewLifecycleOwner.lifecycleScope.launch {
           delay(50L)
-          val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
-          bd.tvMESeq.apply {
-            text = mvm.currentSeq.displayName
-            visibility = View.VISIBLE
-            alpha = 1.0f
-          }
-          bd.clMESeqGuide.animateGuideToCorner(bd.clME, 1.5f, time)
-          setGlideIv(res)
+          if (!isAdded) return@launch
+          showSequenceGuide(mvm.currentSeq)
         }
       }
     }
@@ -302,30 +309,16 @@ class MExpertFragment : Fragment() {
   private fun setPreviousStep() {
     if (mvm.currentSeq != Sequence.JAW_RIGHT_TILT) mvm.moveToPreviousSeq()
 
-    // -----------# frame -> fdgv 변경하기 #--------
     Log.v("이전seq", "${mvm.progressSeqs}/${mvm.currentSeq} : ${mvm.allSeqs}")
-    bd.ivMEFrame.setImageDrawable(
-      ContextCompat.getDrawable(
-        requireActivity(),
-        when (mvm.currentSeq) {
-          Sequence.COMFORT -> R.drawable.drawable_seq_0
-          Sequence.JAW_LEFT_TILT, Sequence.JAW_RIGHT_TILT -> R.drawable.drawable_seq_1
-          Sequence.NECK_EXTENTION -> R.drawable.drawable_seq_6
-          else -> R.drawable.drawable_seq_6
-        }
-      )
-    )
     bd.clMECountDown.visibility = View.GONE
     mCountDown.cancel()
-    bd.tvMESeq.apply {
-      text = mvm.currentSeq.displayName
-      visibility = View.VISIBLE
-      alpha = 1.0f
-    }
-    setGuideAnimation(mvm.currentSeq, false)
+    showSequenceGuide(mvm.currentSeq)
 
     bd.btnMEShooting.apply {
-      text = "촬영"
+      text = ""
+      width = 150
+      height = 150
+      background = ContextCompat.getDrawable(context, R.drawable.btn_camera)
       isEnabled = true
     }
     bd.tvMEPrevious.apply {
@@ -374,8 +367,26 @@ class MExpertFragment : Fragment() {
         getGuideText(seq, isExpert = true)
       }
       visibility = View.VISIBLE
-      animation = animationSet
+      startAnimation(createGuideTextAnimation())
     }
+  }
+
+  private fun showSequenceGuide(seq: Sequence, onGuideVisible: (() -> Unit)? = null) {
+    val (res, time) = mvm.guideMaps.getOrDefault(seq, Pair(R.drawable.guide_resting, 3000L))
+    bd.cvMEFrame.visibility = View.VISIBLE
+    bd.ivMEFrame.apply {
+      visibility = View.VISIBLE
+      alpha = 1f
+      scaleX = if (seq == Sequence.JAW_RIGHT_TILT) -1f else 1f
+    }
+    setGlideIv(res)
+    bd.tvMESeq.apply {
+      text = seq.displayName
+      visibility = View.VISIBLE
+      alpha = 1.0f
+    }
+    setGuideAnimation(seq, false)
+    bd.clMESeqGuide.animateGuideToCorner(bd.clME, 1.5f, time, onGuideVisible = onGuideVisible)
   }
 
   private val guideHandler = Handler(Looper.getMainLooper())
@@ -384,6 +395,8 @@ class MExpertFragment : Fragment() {
   // ------! 타이머 control 시작 !------
   private fun startTimer() {
     // 시작 버튼 후 시작
+    isCountDown = true
+    bd.clMESeqGuide.cancelGuideAnimation(snapToCorner = true)
     bd.btnMEShooting.isEnabled = false
     bd.tvMEPrevious.isEnabled = false
     Log.v("startTimer", "${mvm.currentSeq} / ${mvm.allSeqs.size}")
@@ -398,6 +411,9 @@ class MExpertFragment : Fragment() {
     val isProcessing = mvm.moveToNextSeq()
     if (!isProcessing) {
       bd.vMELoading.fadeDim(show = false)
+      bd.clMESeqGuide.cancelGuideAnimation(snapToCorner = true)
+      Glide.with(this).clear(bd.ivMEFrame)
+      bd.cvMEFrame.visibility = View.GONE
       setGuideAnimation(mvm.currentSeq, true)
       bd.clMECountDown.visibility = View.GONE
       bd.btnMEShooting.apply {
@@ -413,46 +429,12 @@ class MExpertFragment : Fragment() {
     } else {
 
       viewModel.setCountDownFlag(false)
-      bd.ivMEFrame.visibility = View.VISIBLE
-
-      val (res, time) = mvm.guideMaps.getOrDefault(mvm.currentSeq, Pair(R.drawable.guide_resting, 1000L))
-      setGlideIv(res)
-      bd.clMESeqGuide.animateGuideToCorner(bd.clME, 1.5f, time) {
+      showSequenceGuide(mvm.currentSeq) {
         bd.vMELoading.fadeDim(show = false)
       }
-      bd.tvMESeq.apply {
-        text = mvm.currentSeq.displayName
-        visibility = View.VISIBLE
-        alpha = 1.0f
-      }
-
-      Handler(Looper.getMainLooper()).postDelayed({
-        if (!isAdded) return@postDelayed
-        when (mvm.currentSeq) {
-          Sequence.JAW_LEFT_TILT -> {
-            bd.ivMEFrame.apply {
-              scaleX = 1f
-              alpha = 1f
-            }
-            setGuideAnimation(mvm.currentSeq, false)
-          }
-          Sequence.JAW_RIGHT_TILT -> {
-            bd.ivMEFrame.apply {
-              scaleX = -1f
-              alpha = 1f
-            }
-            setGuideAnimation(mvm.currentSeq, false)
-          }
-          else -> {
-            bd.ivMEFrame.scaleX = 1f
-            setGuideAnimation(mvm.currentSeq, false)
-          }
-        }
-      }, 100)
-
-
 
       bd.btnMEShooting.apply {
+        text = ""
         width = 150
         height = 150
         background = ContextCompat.getDrawable(context, R.drawable.btn_camera)
@@ -501,7 +483,7 @@ class MExpertFragment : Fragment() {
           clearAnimation()
           text = line
           visibility = View.VISIBLE
-          startAnimation(animationSet)
+          startAnimation(createGuideTextAnimation())
         }
       }
 
@@ -516,7 +498,9 @@ class MExpertFragment : Fragment() {
   }
 
   override fun onDestroyView() {
+    mCountDown.cancel()
     cancelJawTiltGuideText()
+    bd.clMESeqGuide.cancelGuideAnimation(snapToCorner = false)
     super.onDestroyView()
   }
 

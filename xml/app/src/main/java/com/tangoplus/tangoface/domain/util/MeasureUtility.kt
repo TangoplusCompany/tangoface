@@ -55,6 +55,22 @@ object MeasureUtility {
 		fillAfter = true
 	}
 
+	fun createGuideTextAnimation(): AnimationSet {
+		val slideAnim = TranslateAnimation(0f, 0f, -100f, 0f).apply {
+			duration = 800
+			interpolator = AccelerateDecelerateInterpolator()
+			fillAfter = true
+		}
+		val fadeInAnim = AlphaAnimation(0f, 1f).apply {
+			duration = 800
+		}
+		return AnimationSet(true).apply {
+			addAnimation(slideAnim)
+			addAnimation(fadeInAnim)
+			fillAfter = true
+		}
+	}
+
 	fun getGuideText(seq: Sequence, isExpert: Boolean = false): String {
 		return when (seq) {
 			Sequence.COMFORT -> "안녕하세요! 화면에 잘 보이게 위치해 주시고\n편한 상태로 입을 다물고 정면을 응시해주세요"
@@ -69,6 +85,7 @@ object MeasureUtility {
 			} else {
 				""
 			}
+			Sequence.BOW -> "페이스 보우를 입에 물고\n빨간색이 정확히 인식되도록 맞춰주세요"
 			else -> ""
 		}
 	}

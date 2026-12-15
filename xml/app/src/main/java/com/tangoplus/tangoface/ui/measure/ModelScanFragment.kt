@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -96,7 +97,7 @@ class ModelScanFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
+        Log.v("모델스캔", "is init")
         hasShownUserSetup = false
         hasStartedUserSetupCountdown = false
         resetInputState()
@@ -191,8 +192,9 @@ class ModelScanFragment : Fragment() {
                 uuid = mvm.currentUUID.ifBlank { svm.uiState.value.sessionId }
             )
             svm.saveUserInfoAndPersistToDb(requireContext(), userInfo)
-            ivm.completeInput()
+            ivm.resetInput()
         }
+
     }
 
     private fun openDirectCameraDialog(initialVideoUri: String? = null) {
@@ -224,7 +226,7 @@ class ModelScanFragment : Fragment() {
         ivm.birthdayValue.value = "날짜 선택"
         ivm.nationalityValue.value = ""
         ivm.isShownBtn = false
-        ivm.completeInput()
+        ivm.resetInput()
         mvm.currentUUID = ""
     }
 

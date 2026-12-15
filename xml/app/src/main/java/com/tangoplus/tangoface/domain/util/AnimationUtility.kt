@@ -181,6 +181,32 @@ object AnimationUtility {
 	}
 
 	private const val TAG_GUIDE_ANIMATOR = -987654
+	private const val TAG_GUIDE_POST_RUNNABLE = -987655
+
+	fun View.cancelGuideAnimation(snapToCorner: Boolean = true) {
+		(getTag(TAG_GUIDE_POST_RUNNABLE) as? Runnable)?.let {
+			removeCallbacks(it)
+			setTag(TAG_GUIDE_POST_RUNNABLE, null)
+		}
+		(getTag(TAG_GUIDE_ANIMATOR) as? AnimatorSet)?.cancel()
+		setTag(TAG_GUIDE_ANIMATOR, null)
+		animate().cancel()
+
+		if (snapToCorner) {
+			visibility = View.VISIBLE
+			if (translationX != 0f || translationY != 0f || scaleX != 1f || scaleY != 1f || alpha < 0.90f) {
+				animate()
+					.translationX(0f)
+					.translationY(0f)
+					.scaleX(1f)
+					.scaleY(1f)
+					.alpha(0.90f)
+					.setDuration(200L)
+					.setInterpolator(AccelerateDecelerateInterpolator())
+					.start()
+			}
+		}
+	}
 
 	fun View.animateGuideToCorner(
 		targetAreaView: View,
@@ -189,16 +215,23 @@ object AnimationUtility {
 		moveDuration: Long = 1000L,
 		onGuideVisible: (() -> Unit)? = null
 	) {
-		// 1. 이전 애니메이션이 돌고 있다면 즉시 취소
-		(getTag(TAG_GUIDE_ANIMATOR) as? AnimatorSet)?.cancel()
-		animate().cancel()
+		// 1. 이전 애니메이션 및 대기 중인 post Runnable 즉시 취소
+		cancelGuideAnimation(snapToCorner = false)
 
 		visibility = View.VISIBLE
 		alpha = 0f
 
-		post {
+		val startRunnable = Runnable {
+			setTag(TAG_GUIDE_POST_RUNNABLE, null)
+			if (!isAttachedToWindow) {
+				onGuideVisible?.invoke()
+				return@Runnable
+			}
 			translationX = 0f
 			translationY = 0f
+			scaleX = 1f
+			scaleY = 1f
+
 			val myLoc = IntArray(2).apply { getLocationInWindow(this) }
 			val currentCenterX = myLoc[0] + width / 2f
 			val currentCenterY = myLoc[1] + height / 2f
@@ -223,7 +256,7 @@ object AnimationUtility {
 				})
 			}
 
-			// 3. [2단계] holdDuration(3000L) 대기 후 제자리 이동 및 축소
+			// 3. [2단계] holdDuration 대기 후 제자리 이동 및 축소
 			val moveToCornerAnim = AnimatorSet().apply {
 				playTogether(
 					ObjectAnimator.ofFloat(this@animateGuideToCorner, View.TRANSLATION_X, translationX, 0f),
@@ -243,6 +276,8 @@ object AnimationUtility {
 				start()
 			}
 		}
+		setTag(TAG_GUIDE_POST_RUNNABLE, startRunnable)
+		post(startRunnable)
 	}
 	fun View.fadeDim(show: Boolean, targetAlpha: Float = 0.35f, duration: Long = 250L) {
 		animate().cancel()
