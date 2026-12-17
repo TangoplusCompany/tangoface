@@ -12,6 +12,7 @@ import com.tangoplus.tangoface.data.api.FaceScanApiClient
 import com.tangoplus.tangoface.data.api.FaceScanApiService
 import com.tangoplus.tangoface.data.api.FaceScanRepository
 import com.tangoplus.tangoface.data.api.FaceScanRepositoryImpl
+import com.tangoplus.tangoface.data.api.PendingScanStore
 import com.tangoplus.tangoface.data.api.ScanErrorCodeMapper
 import com.tangoplus.tangoface.data.api.ScanHistoryItem
 import com.tangoplus.tangoface.data.db.FaceDatabase
@@ -117,6 +118,20 @@ class ScanViewModel(
      * 태블릿 직접 업로드 완료 직후 폴링 주기(최대 2초) 대기 없이 즉시 UPLOADED(잠금/진행 화면)로 전환
      */
     fun markDirectUploadCompleted() {
+        val sid = currentSessionId
+        if (sid != null) {
+            updateHistoryItem(sid) { item ->
+                val upper = item.status.uppercase()
+                if (upper == "CREATED" || upper == "PAIRED") {
+                    item.copy(
+                        status = "UPLOADED",
+                        stageMessage = "영상이 업로드되었습니다. 3D 얼굴 생성을 준비 중입니다."
+                    )
+                } else {
+                    item
+                }
+            }
+        }
         updateState { prev ->
             val upper = prev.status.uppercase()
             if (upper == "CREATED" || upper == "PAIRED") {
@@ -130,7 +145,11 @@ class ScanViewModel(
         }
     }
 
-    // 스캔 세션 내역 목록 (뒤로가기 시에도 보존)
+    // 디스크 영속화용 Application Context 및 세션별 선입력 사용자 정보 캐시
+    private var appContext: Context? = null
+    private val persistedUserInfoMap = ConcurrentHashMap<String, ScanUserInfo>()
+
+    // 스캔 세션 내역 목록 (뒤로가기/앱 재시작 시에도 보존)
     private val _historyList = MutableStateFlow<List<ScanHistoryItem>>(emptyList())
     val historyList: StateFlow<List<ScanHistoryItem>> = _historyList.asStateFlow()
 
@@ -148,11 +167,74 @@ class ScanViewModel(
 
     /**
      * 화면 진입 시 호출:
-     * - 진입 시마다 기존 상태를 초기화하고 신규 세션(QR + 새 6자리 PIN 번호) 발급
+     * 1) 디스크(PendingScanStore)에 저장된 미완료/미수령 작업을 복원하고 백그라운드 폴링 재개
+     * 2) 메인 영역에서는 신규 세션(QR + 새 6자리 PIN 번호) 발급
      */
-    fun onFragmentEnter(tabletKey: String = FaceScanApiClient.getTabletKey()) {
-        resetAll()
+    fun onFragmentEnter(context: Context, tabletKey: String = FaceScanApiClient.getTabletKey(context)) {
+        appContext = context.applicationContext
+        cancelIdleCreatedSessions()
+        restorePendingJobs(context.applicationContext)
         startNewScanFlow(delayMillis = 1000L, tabletKey = tabletKey)
+    }
+
+    /**
+     * 디스크에 보관된 진행 중/완료(미수령) 작업 복원 및 폴링 재개
+     */
+    private fun restorePendingJobs(context: Context) {
+        val persisted = PendingScanStore.loadAll(context)
+        if (persisted.isEmpty()) return
+
+        val existingById = _historyList.value.associateBy { it.sessionId }.toMutableMap()
+        persisted.forEach { entry ->
+            entry.userInfo?.let { persistedUserInfoMap[entry.item.sessionId] = it }
+            if (!existingById.containsKey(entry.item.sessionId)) {
+                // 앱 재시작 후 복원된 DONE 항목은 Signed URL 만료를 방지하기 위해 URL을 비우고 재조회
+                val restoredItem = if (entry.item.status.uppercase() == "DONE" && entry.item.localGlbPath == null) {
+                    entry.item.copy(glbDownloadUrl = null)
+                } else {
+                    entry.item
+                }
+                existingById[entry.item.sessionId] = restoredItem
+            }
+        }
+        _historyList.value = existingById.values.sortedByDescending { it.createdAt }
+
+        persisted.forEach { entry ->
+            val item = entry.item
+            val upper = item.status.uppercase()
+            val shouldResumePolling = upper in listOf("PAIRED", "UPLOADED", "PROCESSING") ||
+                (upper == "DONE" && item.savedTempServerSn == null && item.localGlbPath == null)
+            if (shouldResumePolling && activePollingJobs[item.sessionId]?.isActive != true) {
+                startBackgroundPolling(item.sessionId, item.sessionSecret)
+            }
+        }
+    }
+
+    private fun cancelIdleCreatedSessions() {
+        sessionInitJob?.cancel()
+        sessionInitJob = null
+        val idleIds = _historyList.value
+            .filter { it.status.uppercase() == "CREATED" }
+            .map { it.sessionId }
+        idleIds.forEach { id ->
+            activePollingJobs[id]?.cancel()
+            activePollingJobs.remove(id)
+        }
+        if (idleIds.isNotEmpty()) {
+            _historyList.update { list -> list.filterNot { it.sessionId in idleIds } }
+        }
+    }
+
+    /**
+     * 프래그먼트 이탈 시 호출:
+     * - 디스크에 저장된 진행 중 작업과 복원 이력은 유지하고, 미사용 CREATED 세션과 UI 잠금만 정리
+     */
+    fun pauseUiOnExit() {
+        cancelIdleCreatedSessions()
+        currentSessionId = null
+        currentSessionSecret = null
+        GlbBakingLockManager.setLocked(false)
+        updateState { ScanUiState(status = "IDLE") }
     }
 
     /**
@@ -442,13 +524,25 @@ class ScanViewModel(
     }
 
     /**
-     * 내역 항목 개별 업데이트 헬퍼
+     * 내역 항목 개별 업데이트 헬퍼 (진행 중/완료 상태는 디스크에도 즉시 동기화)
      */
     private fun updateHistoryItem(sessionId: String, transform: (ScanHistoryItem) -> ScanHistoryItem) {
+        var updatedTarget: ScanHistoryItem? = null
         _historyList.update { list ->
             list.map { item ->
-                if (item.sessionId == sessionId) transform(item) else item
+                if (item.sessionId == sessionId) {
+                    val next = transform(item)
+                    updatedTarget = next
+                    next
+                } else {
+                    item
+                }
             }
+        }
+        val ctx = appContext
+        val target = updatedTarget
+        if (ctx != null && target != null) {
+            PendingScanStore.upsert(ctx, target, persistedUserInfoMap[sessionId])
         }
     }
 
@@ -457,11 +551,15 @@ class ScanViewModel(
      */
     fun selectSession(sessionId: String) {
         val target = _historyList.value.find { it.sessionId == sessionId } ?: return
+        sessionInitJob?.cancel()
+        sessionInitJob = null
+
         currentSessionId = target.sessionId
         currentSessionSecret = target.sessionSecret
 
         val targetPath = target.localGlbPath
         val targetFile = targetPath?.takeIf { !it.startsWith("content://") }?.let { File(it) }
+        val savedUser = persistedUserInfoMap[sessionId]
 
         updateState {
             ScanUiState(
@@ -476,10 +574,19 @@ class ScanViewModel(
                 localGlbUri = targetPath?.takeIf { it.startsWith("content://") },
                 localGlbFileName = targetFile?.name,
                 localGlbSizeBytes = targetFile?.takeIf { it.exists() }?.length() ?: 0L,
-                isUserSetupCompleted = target.savedTempServerSn != null,
+                userInfo = savedUser,
+                isUserSetupCompleted = target.savedTempServerSn != null || savedUser != null,
                 savedTempServerSn = target.savedTempServerSn,
                 errorMessage = target.failReason
             )
+        }
+
+        // 아직 완료되지 않았거나 DONE인데 다운로드 URL 갱신이 필요하면 폴링 재개
+        val upper = target.status.uppercase()
+        val needsPolling = upper in listOf("PAIRED", "UPLOADED", "PROCESSING") ||
+            (upper == "DONE" && target.savedTempServerSn == null && target.glbDownloadUrl.isNullOrBlank() && targetFile?.exists() != true)
+        if (needsPolling && activePollingJobs[target.sessionId]?.isActive != true) {
+            startBackgroundPolling(target.sessionId, target.sessionSecret)
         }
     }
 
@@ -646,7 +753,13 @@ class ScanViewModel(
         val sessionId = state.sessionId.ifBlank { currentSessionId.orEmpty() }
         if (state.savedTempServerSn != null) return
 
-        // 선입력 시에도 VM 상태에 우선 저장
+        // 선입력 시에도 VM 상태 및 디스크에 우선 저장
+        if (sessionId.isNotBlank()) {
+            persistedUserInfoMap[sessionId] = userInfo
+            _historyList.value.find { it.sessionId == sessionId }?.let { item ->
+                PendingScanStore.upsert(context.applicationContext, item, userInfo)
+            }
+        }
         updateState {
             it.copy(
                 userInfo = userInfo,
@@ -803,6 +916,8 @@ class ScanViewModel(
     fun deleteHistory(sessionId: String) {
         activePollingJobs[sessionId]?.cancel()
         activePollingJobs.remove(sessionId)
+        persistedUserInfoMap.remove(sessionId)
+        appContext?.let { PendingScanStore.remove(it, sessionId) }
 
         _historyList.update { list ->
             list.filter { it.sessionId != sessionId }

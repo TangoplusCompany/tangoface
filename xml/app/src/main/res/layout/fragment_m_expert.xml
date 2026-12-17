@@ -12,7 +12,7 @@
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/clMESeqGuide"
-            android:layout_width="wrap_content"
+            android:layout_width="320dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="20dp"
             android:layout_marginTop="20dp"
@@ -22,13 +22,14 @@
 
             <TextView
                 android:id="@+id/tvMESeqGuide"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
                 android:background="@drawable/effect_20"
                 android:backgroundTint="@color/bg15"
                 android:gravity="center"
                 android:lineSpacingExtra="12dp"
+                android:minHeight="96dp"
                 android:paddingStart="12dp"
                 android:paddingTop="8dp"
                 android:paddingEnd="12dp"
@@ -39,8 +40,7 @@
                 android:visibility="visible"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/cvMEFrame"
-                app:layout_constraintWidth_percent="0.75" />
+                app:layout_constraintTop_toBottomOf="@+id/cvMEFrame" />
 
 
 

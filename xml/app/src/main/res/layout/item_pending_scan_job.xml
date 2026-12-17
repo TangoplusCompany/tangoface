@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/clJobItemRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_scan_card"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="14dp">
+
+    <!-- 식별번호 (PIN) -->
+    <TextView
+        android:id="@+id/tvJobPin"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/white"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toStartOf="@id/btnDeleteJob"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:text="PIN 829143" />
+
+    <!-- 항목 삭제 버튼 -->
+    <TextView
+        android:id="@+id/btnDeleteJob"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:gravity="center"
+        android:text="✕"
+        android:textColor="@color/subColor500"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 상태 뱃지 + 생성 시각 -->
+    <TextView
+        android:id="@+id/tvJobStatusBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/effect_20"
+        android:backgroundTint="@color/accent"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="2dp"
+        android:textColor="@color/white"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvJobPin"
+        tools:text="완료 · 받기" />
+
+    <TextView
+        android:id="@+id/tvJobTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:textColor="@color/subColor500"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toBottomOf="@id/tvJobStatusBadge"
+        app:layout_constraintStart_toEndOf="@id/tvJobStatusBadge"
+        app:layout_constraintTop_toTopOf="@id/tvJobStatusBadge"
+        tools:text="09:58" />
+
+    <!-- 진행률 바 (PROCESSING 시 노출) -->
+    <ProgressBar
+        android:id="@+id/pbJobProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp"
+        android:layout_height="8dp"
+        android:layout_marginTop="10dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/bg_round_progress"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvJobStatusBadge"
+        tools:progress="62"
+        tools:visibility="visible" />
+
+    <!-- 상태 메시지 / 액션 안내 -->
+    <TextView
+        android:id="@+id/tvJobMessage"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/subColor300"
+        android:textSize="12sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/pbJobProgress"
+        tools:text="탭하여 완성된 3D 모델을 받아주세요" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

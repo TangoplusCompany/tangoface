@@ -263,21 +263,21 @@ class IImageFragment : Fragment(), OnFacialPartClickListener {
         // 1. 어댑터 설정 (표시할 이름들을 리스트로 추출)
         msvm.measureType = MeasureType.NORMAL
         val displayNames = msvm.progressSeqs.map { it.displayName }
-        val adapter = ArrayAdapter(requireContext(), R.layout.list_item_dropdown, displayNames)
-        bd.actvIISeq.setAdapter(adapter)
-
-        // 2. 드롭다운 아이템 클릭 리스너
-        bd.actvIISeq.setOnItemClickListener { _, _, position, _ ->
-            val selectedSeq = svm.sequenceEntries[position]
-
-            // ViewModel 업데이트h
-            svm.updateSequence(selectedSeq)
-
-            // 🕊️ 여기서 사진을 바꾸는 로직을 추가하시면 됩니다.
-            ivm.setSeq(selectedSeq)
-            setResult()
-            bd.actvIISeq.clearFocus()
-        }
+//        val adapter = ArrayAdapter(requireContext(), R.layout.list_item_dropdown, displayNames)
+//        bd.actvIISeq.setAdapter(adapter)
+//
+//        // 2. 드롭다운 아이템 클릭 리스너
+//        bd.actvIISeq.setOnItemClickListener { _, _, position, _ ->
+//            val selectedSeq = svm.sequenceEntries[position]
+//
+//            // ViewModel 업데이트h
+//            svm.updateSequence(selectedSeq)
+//
+//            // 🕊️ 여기서 사진을 바꾸는 로직을 추가하시면 됩니다.
+//            ivm.setSeq(selectedSeq)
+//            setResult()
+//            bd.actvIISeq.clearFocus()
+//        }
         setAdapter()
         setInsightBottomSheet()
     }
@@ -287,7 +287,7 @@ class IImageFragment : Fragment(), OnFacialPartClickListener {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 svm.currentSequence.collect { seq ->
                     // 3. ViewModel 상태와 UI 텍스트 동기화 (필터링 방지를 위해 filter = false)
-                    bd.actvIISeq.setText(seq.displayName, false)
+//                    bd.actvIISeq.setText(seq.displayName, false)
                 }
             }
         }

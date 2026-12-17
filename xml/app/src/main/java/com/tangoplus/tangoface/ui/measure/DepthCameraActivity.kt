@@ -705,7 +705,7 @@ class DepthCameraActivity : BaseActivity(), FaceLandmarkerHelper.LandmarkerListe
 				)
 				val horizonBoolean = when (mvm.currentSeq) {
 					Sequence.NECK_EXTENTION -> true // 목폄(고개 들기) 단계만 정면 체크 제외
-					else -> horizontalLineVector in 110f..180f
+					else -> horizontalLineVector in 165f..190f
 				}
 
 				bd.overlay.setHorizon(horizonBoolean)

@@ -19,6 +19,8 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.tangoplus.tangoface.data.api.ScanHistoryItem
 import com.tangoplus.tangoface.data.db.FaceDatabase
 import com.tangoplus.tangoface.databinding.FragmentModelScanBinding
 import com.tangoplus.tangoface.domain.util.FileUtility
@@ -60,6 +62,7 @@ class ModelScanFragment : Fragment() {
     private var hasStartedUserSetupCountdown = false
     private var userSetupDelayJob: Job? = null
     private var bakingTimeoutJob: Job? = null
+    private lateinit var pendingJobAdapter: PendingScanJobAdapter
 
     companion object {
         private const val TAG_USER_SETUP = "ModelScanUserSetupDialog"
@@ -106,12 +109,39 @@ class ModelScanFragment : Fragment() {
         observeViewModel()
         observeUserSetupResult()
 
-        // 화면 진입 시 기존 상태 초기화 후 신규 세션(QR + 새 PIN) 발급
+        // 화면 진입 시 디스크에 보관된 진행 중 작업 복원 + 신규 세션(QR + 새 PIN) 발급
         val tabletKey = com.tangoplus.tangoface.data.api.FaceScanApiClient.getTabletKey(requireContext())
-        svm.onFragmentEnter(tabletKey)
+        svm.onFragmentEnter(requireContext(), tabletKey)
     }
 
     private fun initViews() {
+        // 우측 진행중인 작업 리스트 어댑터 설정
+        pendingJobAdapter = PendingScanJobAdapter(
+            onSelect = { item ->
+                cancelUserSetupCountdown()
+                hasShownUserSetup = false
+                hasStartedUserSetupCountdown = false
+                resetInputState()
+                svm.selectSession(item.sessionId)
+            },
+            onDelete = { item ->
+                svm.deleteHistory(item.sessionId)
+            }
+        )
+        bd.rvPendingJobs.apply {
+            layoutManager = LinearLayoutManager(requireContext())
+            adapter = pendingJobAdapter
+            itemAnimator = null
+        }
+
+        bd.btnNewScan.setOnClickListener {
+            cancelUserSetupCountdown()
+            hasShownUserSetup = false
+            hasStartedUserSetupCountdown = false
+            resetInputState()
+            val tabletKey = com.tangoplus.tangoface.data.api.FaceScanApiClient.getTabletKey(requireContext())
+            svm.startNewScanFlow(delayMillis = 500L, tabletKey = tabletKey)
+        }
         // 우측 하단 영상 파일 업로드 버튼
         bd.btnUploadVideoFile.setOnClickListener {
             val state = svm.uiState.value
@@ -168,8 +198,12 @@ class ModelScanFragment : Fragment() {
             GlbBakingLockManager.setAllowedTouchView(null)
             GlbBakingLockManager.setLocked(false)
 
+            val stuckSessionId = svm.uiState.value.sessionId
+            if (stuckSessionId.isNotBlank()) {
+                svm.deleteHistory(stuckSessionId)
+            }
             val tabletKey = com.tangoplus.tangoface.data.api.FaceScanApiClient.getTabletKey(requireContext())
-            svm.onFragmentEnter(tabletKey)
+            svm.onFragmentEnter(requireContext(), tabletKey)
             Toast.makeText(requireContext(), "3D 모델 생성 대기를 취소했습니다.", Toast.LENGTH_SHORT).show()
         }
     }
@@ -297,11 +331,29 @@ class ModelScanFragment : Fragment() {
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                svm.uiState.collect { state ->
-                    renderUiState(state)
+                launch {
+                    svm.uiState.collect { state ->
+                        renderUiState(state)
+                    }
+                }
+                launch {
+                    svm.historyList.collect { list ->
+                        renderPendingJobs(list)
+                    }
                 }
             }
         }
+    }
+
+    private fun renderPendingJobs(list: List<ScanHistoryItem>) {
+        val pending = list.filter { item ->
+            val upper = item.status.uppercase()
+            upper !in listOf("IDLE", "READY_TO_SCAN", "CREATING", "CREATED") &&
+                item.savedTempServerSn == null
+        }
+        bd.clPendingJobsPanel.isVisible = pending.isNotEmpty()
+        bd.tvPendingJobsCount.text = pending.size.toString()
+        pendingJobAdapter.submitList(pending)
     }
 
     /**
@@ -309,6 +361,8 @@ class ModelScanFragment : Fragment() {
      */
     private fun renderUiState(state: ScanUiState) {
         val upperStatus = state.status.uppercase()
+        pendingJobAdapter.setSelectedSessionId(state.sessionId.ifBlank { null })
+        bd.btnNewScan.isVisible = (upperStatus == "DONE" && state.savedTempServerSn != null) || upperStatus == "FAILED"
         val showDirectActions = upperStatus in listOf("IDLE", "READY_TO_SCAN", "CREATING", "CREATED", "FAILED")
         val canDirectCapture = upperStatus == "CREATED" && state.pairingCode.isNotBlank()
         bd.llDirectScanActions.isVisible = showDirectActions
@@ -502,7 +556,7 @@ class ModelScanFragment : Fragment() {
         (parentFragmentManager.findFragmentByTag(TAG_DIRECT_CAMERA) as? DialogFragment)?.dismissAllowingStateLoss()
 
         if (activity?.isChangingConfigurations != true) {
-            svm.resetAll()
+            svm.pauseUiOnExit()
             resetInputState()
         }
         GlbBakingLockManager.setAllowedTouchView(null)

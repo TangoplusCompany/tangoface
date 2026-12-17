@@ -22,37 +22,6 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/tilIISeq"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_margin="16dp"
-                android:layout_marginStart="20dp"
-                app:boxBackgroundColor="@color/bg_dropdown_fixed"
-                app:boxCornerRadiusBottomEnd="12dp"
-                app:boxCornerRadiusBottomStart="12dp"
-                app:boxCornerRadiusTopEnd="12dp"
-                app:boxCornerRadiusTopStart="12dp"
-                app:boxStrokeColor="#00FFFFFF"
-                app:boxStrokeWidth="0dp"
-                app:boxStrokeWidthFocused="0dp"
-                app:endIconTint="@color/accent"
-                app:layout_constraintStart_toEndOf="@+id/cardView4"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintWidth_percent="0.2">
-
-                <AutoCompleteTextView
-                    android:id="@+id/actvIISeq"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@null"
-                    android:inputType="none"
-                    android:textColor="@color/subColor100"
-                    android:textSize="14sp"
-                    app:dropDownBackgroundTint="@color/transparent" />
-            </com.google.android.material.textfield.TextInputLayout>
-
             <androidx.cardview.widget.CardView
                 android:id="@+id/cardView4"
                 android:layout_width="0dp"
@@ -127,12 +96,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="20dp"
-                android:layout_marginTop="20dp"
+                android:layout_marginBottom="10dp"
                 android:text="이미지 분석"
                 android:textColor="@color/accent100"
                 android:textSize="20sp"
-                app:layout_constraintStart_toEndOf="@+id/cardView4"
-                app:layout_constraintTop_toBottomOf="@+id/rvII2" />
+                app:layout_constraintBottom_toTopOf="@+id/linearLayout4"
+                app:layout_constraintStart_toEndOf="@+id/cardView4" />
 
             <LinearLayout
                 android:id="@+id/linearLayout4"
@@ -140,11 +109,11 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|end"
                 android:layout_margin="10dp"
-                android:layout_marginTop="10dp"
+                android:layout_marginBottom="20dp"
                 android:orientation="vertical"
+                app:layout_constraintBottom_toTopOf="@+id/textView29"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@+id/cardView4"
-                app:layout_constraintTop_toBottomOf="@+id/textView28">
+                app:layout_constraintStart_toEndOf="@+id/cardView4">
 
                 <TextView
                     android:id="@+id/btnIIClean"
@@ -202,14 +171,13 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
-                android:layout_marginTop="10dp"
                 android:layout_marginEnd="10dp"
                 android:background="@drawable/bg_20"
                 android:backgroundTint="@color/bg700"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintHorizontal_bias="0.0"
-                app:layout_constraintStart_toEndOf="@+id/cardView4"
-                app:layout_constraintTop_toBottomOf="@+id/textView29">
+                app:layout_constraintStart_toEndOf="@+id/cardView4">
 
             </androidx.recyclerview.widget.RecyclerView>
 
@@ -218,11 +186,11 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
-                android:layout_marginTop="30dp"
                 android:layout_marginEnd="10dp"
+                android:layout_marginBottom="20dp"
+                app:layout_constraintBottom_toTopOf="@+id/textView28"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@+id/cardView4"
-                app:layout_constraintTop_toBottomOf="@+id/tilIISeq">
+                app:layout_constraintStart_toEndOf="@+id/cardView4">
 
             </androidx.recyclerview.widget.RecyclerView>
 
@@ -231,12 +199,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="20dp"
-                android:layout_marginTop="20dp"
+                android:layout_marginBottom="10dp"
                 android:text="부위 선택"
                 android:textColor="@color/accent100"
                 android:textSize="20sp"
-                app:layout_constraintStart_toEndOf="@+id/cardView4"
-                app:layout_constraintTop_toBottomOf="@+id/linearLayout4" />
+                app:layout_constraintBottom_toTopOf="@+id/rvII1"
+                app:layout_constraintStart_toEndOf="@+id/cardView4" />
 
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:id="@+id/clIIHint"

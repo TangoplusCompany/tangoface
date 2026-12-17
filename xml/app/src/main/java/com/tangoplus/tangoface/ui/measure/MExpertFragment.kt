@@ -466,10 +466,10 @@ class MExpertFragment : Fragment() {
       Sequence.JAW_RIGHT_TILT -> "천천히 턱을 오른쪽으로 당겨주세요|입을 최대한 열어주세요|입을 앙 다물면 측정이 종료됩니다"
       else -> return
     }
-    showSequentialGuideText(guideText, 2000L)
+    showSequentialGuideText(guideText, 2000L, animate = false)
   }
 
-  private fun showSequentialGuideText(guideText: String, delayMs: Long) {
+  private fun showSequentialGuideText(guideText: String, delayMs: Long, animate: Boolean = true) {
     if (guideText.isEmpty()) return
 
     cancelJawTiltGuideText()
@@ -483,7 +483,9 @@ class MExpertFragment : Fragment() {
           clearAnimation()
           text = line
           visibility = View.VISIBLE
-          startAnimation(createGuideTextAnimation())
+          if (animate) {
+            startAnimation(createGuideTextAnimation())
+          }
         }
       }
 

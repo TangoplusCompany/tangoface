@@ -88,9 +88,10 @@ class MImageFragment : Fragment() {
 			prefKey = "measureImageGuide"
 		)
 
-		ivm.isFinishInput.observe(requireActivity()) {
+		ivm.isFinishInput.observe(viewLifecycleOwner) {
 
 			if (it) {
+				isAllSuccessful = false
 				mvm.isDepthCameraMeasure = false
 				mvm.measureType = MeasureType.IMAGE
 				lifecycleScope.launch {
@@ -398,6 +399,7 @@ class MImageFragment : Fragment() {
 
 	private fun initSettings() {
 		Log.v("초기화!", "초기화")
+		isAllSuccessful = false
 
 		viewModel.finishSequence()
 		viewModel.setGuideTextFlag(false)
